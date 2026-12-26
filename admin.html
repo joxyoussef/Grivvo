@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Grivo - لوحة الأدمن</title>
+<style>body{margin:0 auto;max-width:720px;padding:16px;font-family:Tahoma,sans-serif;background:#F8F9FB;color:#1B2235}.c{background:#fff;border:1px solid #e3e6ee;border-radius:14px;padding:14px;margin-bottom:10px}input{box-sizing:border-box;width:100%;padding:10px;margin-bottom:8px;font:inherit;border:1px solid #ccd;border-radius:10px}button{font:inherit;font-weight:700;background:#F7941D;color:#1B2235;border:0;border-radius:10px;padding:9px 16px;cursor:pointer}img{max-width:100%;border-radius:10px}[hidden]{display:none}</style></head><body>
+<h1>لوحة أدمن Grivo</h1>
+<div id="login" class="c"><input id="m" type="email" placeholder="بريد الأدمن"><input id="p" type="password" placeholder="كلمة السر"><button id="go">دخول</button></div>
+<div id="panel" hidden><button id="out">خروج</button>
+<h2>العملاء المسجلين (<span id="n">0</span>)</h2><div id="users"></div>
+<h2>الطلبات</h2><div id="orders"></div>
+<h2>صور أعمالنا</h2><div class="c"><input id="file" type="file" accept="image/*"><input id="cap" placeholder="وصف الصورة"><button id="add">إضافة الصورة</button></div><div id="works"></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fail(e){alert("حصلت مشكلة: "+(e.code||e.message))}
+firebase.initializeApp(FIREBASE_CONFIG);var auth=firebase.auth(),db=firebase.firestore(),subs=[];
+$("go").onclick=function(){auth.signInWithEmailAndPassword($("m").value.trim(),$("p").value).catch(fail)};
+$("out").onclick=function(){auth.signOut()};
+function show(on){$("login").hidden=on;$("panel").hidden=!on}
+function watch(name,draw){subs.push(db.collection(name).orderBy("created","desc").onSnapshot(function(q){draw(q.docs)},fail))}
+auth.onAuthStateChanged(function(u){subs.forEach(function(f){f()});subs=[];show(false);if(!u)return;
+db.collection("admins").doc(u.uid).get().then(function(d){if(!d.exists){alert("الحساب ده مش أدمن");return auth.signOut()}show(true);
+watch("users",function(l){$("n").textContent=l.length;$("users").innerHTML=l.map(function(d){var x=d.data();return '<div class="c"><b>'+esc(x.name)+'</b><br>'+esc(x.phone)+' • '+esc(x.email)+'<br>'+esc(new Date(x.created).toLocaleString("ar-EG"))+'<br><button data-block="'+d.id+'" data-to="'+(x.blocked?0:1)+'">'+(x.blocked?"فك الحظر":"حظر")+'</button></div>'}).join("")});
+watch("orders",function(l){$("orders").innerHTML=l.map(function(d){var x=d.data();return '<div class="c"><b>'+esc(x.item)+'</b><br>'+esc(x.name)+' • '+esc(x.phone)+'<br>'+esc(x.addr)+'<br>'+esc(x.note)+'<br>'+esc(x.t)+'</div>'}).join("")});
+watch("works",function(l){$("works").innerHTML=l.map(function(d){var x=d.data();return '<div class="c"><img src="'+esc(x.img)+'"><p>'+esc(x.cap)+'</p><button data-del="'+d.id+'">مسح</button></div>'}).join("")})}).catch(fail)});
+document.onclick=function(e){var t=e.target.dataset;
+if(t.block)db.collection("users").doc(t.block).update({blocked:t.to=="1"}).catch(fail);
+if(t.del&&confirm("تمسح الصورة؟"))db.collection("works").doc(t.del).delete().catch(fail)};
+$("add").onclick=function(){var f=$("file").files[0];if(!f)return alert("اختار صورة");var i=new Image();
+i.onload=function(){var k=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
+db.collection("works").add({img:c.toDataURL("image/jpeg",0.7),cap:$("cap").value.trim(),created:Date.now()}).then(function(){$("file").value="";$("cap").value="";URL.revokeObjectURL(i.src)}).catch(fail)};
+i.onerror=function(){alert("الصورة دي مش مدعومة")};i.src=URL.createObjectURL(f)};
+</script></body></html>
